@@ -101,15 +101,24 @@ lemmaflow findings      # stored findings for the linked project
 lemmaflow ask "do we log anything the DPDP Act would call personal data?"
 ```
 
-## AI-native by design — ship the Claude skill
+## AI-native by design — one line and your agent has it
 
 Lemmaflow bundles a [Claude skill](skills/lemmaflow/SKILL.md), so Claude Code
 (or any SKILL.md-aware agent) can run the whole engine — scan, interpret,
-fix, re-scan — on its own:
+fix, re-scan — on its own.
+
+**One-line install, no clone, no account:**
 
 ```bash
-lemmaflow skill install          # → .claude/skills/lemmaflow/ (commit it)
-lemmaflow skill install --global # → ~/.claude/skills/
+npx -y lemmaflow skill install          # → .claude/skills/lemmaflow/ (commit it)
+npx -y lemmaflow skill install --global # → ~/.claude/skills/ (every project)
+```
+
+**Or as a Claude Code plugin** — this repo is its own plugin marketplace:
+
+```
+/plugin marketplace add branecom/lemmaflow
+/plugin install lemmaflow@lemmaflow
 ```
 
 Then tell your agent: *"make this app production ready"*. It will run

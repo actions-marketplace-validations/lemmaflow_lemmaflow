@@ -1,0 +1,34 @@
+{
+  "name": "lemmaflow",
+  "description": "Lemmaflow — trust engine for production software. Free local trust scans and an AI-native regulatory audit, runnable by Claude itself.",
+  "owner": {
+    "name": "Lemmaflow",
+    "url": "https://github.com/branecom"
+  },
+  "plugins": [
+    {
+      "name": "lemmaflow",
+      "source": "./",
+      "description": "Trust engine for production software. Finds and fixes trust leakage — PII committed to the repo, leaked secrets, privacy gaps, GDPR basics, missing data retention — via free local scans (npx -y lemmaflow), plus an AI-native regulatory audit with a Lemmaflow API key.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Lemmaflow",
+        "url": "https://github.com/branecom"
+      },
+      "homepage": "https://github.com/branecom/lemmaflow",
+      "license": "Apache-2.0",
+      "keywords": [
+        "trust",
+        "compliance",
+        "pii",
+        "privacy",
+        "gdpr",
+        "data-retention",
+        "secrets",
+        "security",
+        "production-readiness",
+        "audit"
+      ]
+    }
+  ]
+}

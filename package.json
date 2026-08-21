@@ -1,0 +1,44 @@
+{
+  "name": "lemmaflow",
+  "version": "0.1.0",
+  "description": "Trust engine for production software. Scans your codebase for trust leakage — PII exposure, leaked secrets, privacy gaps, GDPR basics, data-retention blind spots — locally and for free. Connect an API key for the AI-native audit that makes your app production ready.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "lemmaflow": "bin/lemmaflow.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "keywords": [
+    "trust",
+    "compliance",
+    "pii",
+    "privacy",
+    "gdpr",
+    "data-retention",
+    "secrets",
+    "security",
+    "scanner",
+    "production-readiness",
+    "ai-native",
+    "claude-skill",
+    "dpdp"
+  ],
+  "homepage": "https://terminal.lemmaflow.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/branecom/lemmaflow.git"
+  },
+  "dependencies": {}
+}

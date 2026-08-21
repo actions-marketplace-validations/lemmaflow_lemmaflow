@@ -1,0 +1,152 @@
+/**
+ * Platform client — everything behind the API key. The free scan never
+ * touches this file; nothing here runs without an explicit pro command.
+ */
+import { spawnSync } from "node:child_process";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { apiBase, apiKey } from "./config.js";
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request(pathname, { method = "GET", body, headers = {}, raw = false } = {}) {
+  const key = apiKey();
+  if (!key) throw new ApiError("no API key configured — run `lemmaflow login` first", 401);
+
+  const res = await fetch(`${apiBase()}${pathname}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      ...(body && !raw ? { "Content-Type": "application/json" } : {}),
+      ...headers,
+    },
+    body: raw ? body : body ? JSON.stringify(body) : undefined,
+  });
+
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null);
+    throw new ApiError(detail?.error ?? `${method} ${pathname} failed (${res.status})`, res.status);
+  }
+  return res;
+}
+
+export async function whoami(key) {
+  // Validation path takes an explicit key (login hasn't saved it yet).
+  const res = await fetch(`${apiBase()}/api/cli/whoami`, {
+    headers: { Authorization: `Bearer ${key ?? apiKey()}` },
+  });
+  if (!res.ok) throw new ApiError("that key was not accepted — generate a fresh one on the auth page", res.status);
+  return res.json();
+}
+
+export async function listProjects() {
+  return (await request("/api/projects")).json();
+}
+
+export async function createProject(name) {
+  const res = await request("/api/projects", { method: "POST", body: { name, source: "cli" } });
+  return res.json();
+}
+
+export async function listFindings(projectId) {
+  return (await request(`/api/findings?projectId=${projectId}`)).json();
+}
+
+/**
+ * Packs the working tree with the system tar (present on macOS, Linux, WSL
+ * and Git Bash — the same requirement the platform's own connect script has)
+ * and uploads it as the project snapshot.
+ */
+export async function uploadSnapshot(projectId, root, onStep = () => {}) {
+  const tarball = path.join(tmpdir(), `lemmaflow-snapshot-${projectId}-${Date.now()}.tar.gz`);
+  onStep(`packing ${root}`);
+  const tar = spawnSync(
+    "tar",
+    [
+      "-czf",
+      tarball,
+      "--exclude-vcs",
+      "--exclude=node_modules",
+      "--exclude=dist",
+      "--exclude=build",
+      "--exclude=.next",
+      "--exclude=.venv",
+      "--exclude=venv",
+      "--exclude=__pycache__",
+      "--exclude=target",
+      "--exclude=.cache",
+      ".",
+    ],
+    // Relative paths on purpose: GNU tar on Windows parses `C:\...` as a
+    // remote host:path. cwd does the anchoring instead.
+    { cwd: root, stdio: "pipe" },
+  );
+  if (tar.status !== 0) {
+    throw new Error(`tar failed: ${tar.stderr?.toString().trim() || "is tar installed? (macOS/Linux/WSL/Git Bash)"}`);
+  }
+
+  try {
+    const body = readFileSync(tarball);
+    if (body.length > 100 * 1024 * 1024) {
+      throw new Error(`snapshot is ${Math.round(body.length / 1048576)}MB — the limit is 100MB. Exclude large data directories.`);
+    }
+    onStep(`uploading ${Math.ceil(body.length / 1024)}KB`);
+    const res = await request(`/api/projects/${projectId}/snapshot`, {
+      method: "POST",
+      raw: true,
+      body,
+      headers: { "Content-Type": "application/gzip" },
+    });
+    return res.json();
+  } finally {
+    rmSync(tarball, { force: true });
+  }
+}
+
+/**
+ * Consumes a newline-delimited JSON stream (`{type:"step"|"result"|"error"}`
+ * frames — the same protocol the web console uses) and resolves with the
+ * result frame.
+ */
+async function consumeNdjson(res, onStep) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let idx;
+    while ((idx = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 1);
+      if (!line.trim()) continue;
+      const frame = JSON.parse(line);
+      if (frame.type === "step") onStep(frame.text);
+      else if (frame.type === "error") throw new ApiError(frame.message, 500);
+      else if (frame.type === "result") return frame;
+    }
+  }
+  throw new ApiError("stream ended without a result", 500);
+}
+
+/** The AI-native audit: the platform's agent reads the snapshot against the
+ *  regulatory register and streams its steps as it works. */
+export async function runAudit(projectId, onStep = () => {}) {
+  const res = await request("/api/scans", { method: "POST", body: { projectId } });
+  return consumeNdjson(res, onStep);
+}
+
+/** Ask the compliance agent a question, optionally grounded in a project. */
+export async function ask(query, projectId, onStep = () => {}) {
+  const res = await request("/api/ask", { method: "POST", body: { query, projectId } });
+  return consumeNdjson(res, onStep);
+}

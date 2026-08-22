@@ -251,6 +251,12 @@ It creates or links a platform project (`.lemmaflow.json`, no secret in it,
 safe to commit), uploads the snapshot, streams progress, and prints cited
 findings. Treat those findings like Step 4: triage, fix, re-run.
 
+Report coverage honestly: one run assesses a bounded, risk-ranked slice of
+the applicable register, and the output says when instruments were not
+assessed. Zero findings on a partially-covered run is not "clean" — say
+what was covered, and offer to run `audit` again to extend coverage. The
+dashboard's per-instrument state is the source of truth.
+
 Snapshot hygiene: the CLI already excludes vendored trees, virtualenvs,
 build output, `.env` files and everything in `.gitignore`, and the upload
 is capped at 100MB. If the repo carries other large data the gitignore

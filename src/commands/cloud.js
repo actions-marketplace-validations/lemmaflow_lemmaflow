@@ -86,6 +86,15 @@ export async function audit(args = []) {
     process.stdout.write(`           ${dim(`${f.path} · ${f.rule}`)}\n`);
   }
   if ((result.findings ?? []).length > 0) process.stdout.write("\n");
+  // "Clean" only means clean on what was assessed. A run covers a bounded,
+  // risk-ranked slice of the applicable register, and a batch can come back
+  // unassessed — saying nothing here once turned half-covered into "audit
+  // complete" and a false all-clear.
+  if ((result.instrumentsSkipped ?? 0) > 0) {
+    process.stdout.write(
+      `  ${yellow("!")} ${result.instrumentsSkipped} of ${result.totalCandidates ?? "?"} applicable instruments were not assessed in this run — run ${cmd("audit")} again to extend coverage\n`,
+    );
+  }
   step(`full detail, history and the dashboard: ${accent(authUrl().replace("/cli-auth", "/dashboard"))}`);
 }
 

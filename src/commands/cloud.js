@@ -6,7 +6,7 @@
 import path from "node:path";
 import { ask as apiAsk, createProject, listFindings, listProjects, runAudit, uploadSnapshot, whoami } from "../api.js";
 import { apiKey, authUrl, readProjectLink, writeProjectLink } from "../config.js";
-import { accent, bold, dim, fail, green, ok, prompt, red, step, yellow, SEVERITY_COLOR } from "../ui.js";
+import { accent, bold, cmd, dim, fail, green, ok, prompt, red, step, yellow, SEVERITY_COLOR } from "../ui.js";
 import { login } from "./login.js";
 
 /** Every pro command funnels through this: no key → run the login flow inline. */
@@ -22,7 +22,7 @@ async function ensureProject({ createIfMissing = true } = {}) {
   const link = readProjectLink();
   if (link?.projectId) return link;
 
-  if (!createIfMissing) throw new Error("this directory is not linked to a project — run `lemmaflow init`");
+  if (!createIfMissing) throw new Error(`this directory is not linked to a project — run \`${cmd("init")}\``);
 
   const defaultName = path.basename(process.cwd());
   const name = (await prompt(`  project name ${dim(`[${defaultName}]`)}: `)) || defaultName;
@@ -41,7 +41,7 @@ export async function init() {
     return;
   }
   await ensureProject();
-  step(`next: ${accent("lemmaflow audit")} — uploads a snapshot and runs the AI audit`);
+  step(`next: ${accent(cmd("audit"))} — uploads a snapshot and runs the AI audit`);
 }
 
 export async function push() {
@@ -85,7 +85,7 @@ export async function findings() {
   const link = await ensureProject({ createIfMissing: false });
   const rows = await listFindings(link.projectId);
   if (rows.length === 0) {
-    ok("no stored findings — run `lemmaflow audit` first");
+    ok(`no stored findings — run \`${cmd("audit")}\` first`);
     return;
   }
   for (const f of rows) {
@@ -100,7 +100,7 @@ export async function projects() {
   await ensureAuth();
   const rows = await listProjects();
   if (rows.length === 0) {
-    step("no projects yet — `lemmaflow init` creates one from this directory");
+    step(`no projects yet — \`${cmd("init")}\` creates one from this directory`);
     return;
   }
   const here = readProjectLink()?.projectId;
@@ -113,7 +113,7 @@ export async function projects() {
 
 export async function ask(args) {
   const query = args.filter((a) => !a.startsWith("--")).join(" ").trim();
-  if (!query) throw new Error('usage: lemmaflow ask "your question"');
+  if (!query) throw new Error(`usage: ${cmd('ask "your question"')}`);
   await ensureAuth();
   const link = readProjectLink();
 

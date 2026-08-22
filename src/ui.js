@@ -62,10 +62,39 @@ export function fail(text) {
   process.stdout.write(`${red("x")} ${text}\n`);
 }
 
-/** Ask one question, resolve with the trimmed answer. */
+/**
+ * True when there is a human at a keyboard on the other end of stdin.
+ *
+ * Agent terminals, CI runners and piped shells hand the child a stdin that is
+ * not a TTY: `rl.question` either gets an immediate empty line or never gets
+ * one at all. Callers that need typed input must check this first and offer a
+ * flag instead — asking anyway reads back as "your input was rejected".
+ */
+export function canPrompt() {
+  return Boolean(process.stdin.isTTY);
+}
+
+/** Terminals wrap pasted text in bracketed-paste escapes; readline keeps them. */
+const BRACKETED_PASTE = /\x1b\[20[01]~/g;
+
+/** Ask one question, resolve with the trimmed answer ("" if stdin ends first). */
 export function prompt(question, { secret = false } = {}) {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let done = false;
+    let cleanup = () => {};
+
+    const finish = (answer) => {
+      if (done) return;
+      done = true;
+      cleanup();
+      rl.close();
+      resolve(String(answer ?? "").replace(BRACKETED_PASTE, "").trim());
+    };
+
+    // stdin ended without a line — resolve empty rather than hang forever.
+    rl.on("close", () => finish(""));
+
     if (secret && process.stdin.isTTY) {
       // Mask the echo: readline writes the prompt, we swallow the keystrokes.
       const onData = () => {
@@ -74,17 +103,13 @@ export function prompt(question, { secret = false } = {}) {
         readline.clearLine(process.stdout, 1);
       };
       process.stdin.on("data", onData);
-      rl.question(question, (answer) => {
+      cleanup = () => {
         process.stdin.off("data", onData);
-        rl.close();
         process.stdout.write("\n");
-        resolve(answer.trim());
-      });
+      };
+      rl.question(question, finish);
     } else {
-      rl.question(question, (answer) => {
-        rl.close();
-        resolve(answer.trim());
-      });
+      rl.question(question, finish);
     }
   });
 }
@@ -94,3 +119,21 @@ export async function confirm(question) {
   const answer = await prompt(`${question} ${dim("[y/N]")} `);
   return /^y(es)?$/i.test(answer);
 }
+
+/* ------------------------------------------------------------------ */
+/* How to type a lemmaflow command back at the shell                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Practically nobody installs this globally — the README, the skill and every
+ * doc say `npx -y lemmaflow`. Printing a bare `lemmaflow login` therefore
+ * hands the user a command their shell does not have, which is exactly the
+ * dead end they hit. Echo back the prefix that actually got us here.
+ */
+const VIA_NPX = /[\/]_npx[\/]/.test(process.argv[1] ?? "") || process.env.npm_command === "exec";
+
+/** `npx -y lemmaflow` or `lemmaflow`, whichever the user can actually run. */
+export const CLI = VIA_NPX ? "npx -y lemmaflow" : "lemmaflow";
+
+/** Build a copy-pasteable command: cmd("login --force") → "npx -y lemmaflow login --force". */
+export const cmd = (rest) => (rest ? `${CLI} ${rest}` : CLI);

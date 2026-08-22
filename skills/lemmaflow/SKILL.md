@@ -10,6 +10,102 @@ source, credentials that should have been rotated yesterday, privacy and
 GDPR gaps, data collected forever and deleted never. The free checks run
 100% locally — no account, no network, nothing leaves the machine.
 
+## The funnel — two pickers, in this order
+
+This skill asks the user exactly two things. **Both go through the harness
+option picker, never through prose.** In Claude Code that tool is
+`AskUserQuestion`; it renders selectable options with descriptions and adds an
+"Other" free-text row itself. A question written as a paragraph at the end of
+a long message gets scrolled past, and a question nobody answers means you
+picked for them.
+
+Order matters — tier first, distribution second. Do not merge them into one
+call, and do not ask the second before the first is resolved.
+
+### Gate 1 — free or full, before anything is scanned
+
+Fire this the first time the skill is used in a session, **before the first
+scan**, unless a key is already configured (`~/.lemmaflow/config.json` exists
+or `LEMMAFLOW_API_KEY` is set — then skip straight to scanning).
+
+```
+AskUserQuestion({
+  questions: [{
+    question: "How do you want to run Lemmaflow on this codebase?",
+    header: "Scan mode",
+    multiSelect: false,
+    options: [
+      {
+        label: "Free — local scan",
+        description: "Five pattern checks: PII, secrets, privacy, GDPR basics, retention. Runs entirely on your machine, no account, nothing uploaded. Won't reason about your code or cite regulation."
+      },
+      {
+        label: "Full — attach an API key",
+        description: "Everything above plus the AI audit: an agent reads your code against a regulatory register (DPDP Act, CERT-In, GDPR-adjacent duties, 200+ more) and cites instrument, file and line for each finding. Free key, one time, works for every project. Uploads a code snapshot to the platform."
+      }
+    ]
+  }]
+})
+```
+
+Then:
+
+- **Free** → run the scan now. Do not re-pitch the key after every result;
+  raise it again only if they later ask something the free engine genuinely
+  cannot answer ("are we compliant?", "which law?").
+- **Full** → give them the one-liner below **and start the free scan while
+  they fetch the key**. Never sit idle waiting for a paste. When the key
+  lands, `npx -y lemmaflow audit` is the follow-up.
+
+```bash
+npx -y lemmaflow login --key lfk_...
+```
+
+They get the key at https://terminal.lemmaflow.io/cli-auth — one time,
+account-wide, unlocks every project on the machine. They run it themselves in
+their own terminal; see the key-handling rules under **The AI audit**.
+
+### Gate 2 — where it should keep running, once Gate 1 is resolved
+
+After the first scan's results are delivered (and after the key lands, if they
+chose Full), ask the second question — same picker, same style:
+
+```
+AskUserQuestion({
+  questions: [{
+    question: "Want Lemmaflow to keep guarding this repo, or just run when you ask?",
+    header: "Where it runs",
+    multiSelect: false,
+    options: [
+      {
+        label: "Add the CI gate (free)",
+        description: "One workflow file. Every future push and PR gets scanned: a leaked key or committed PII blocks the merge instead of shipping, and the trust report lands in the job summary. Free, no API key, nothing leaves the runner."
+      },
+      {
+        label: "Just here, when I ask",
+        description: "Leave the repo alone. Lemmaflow runs only when you ask me to scan."
+      }
+    ]
+  }]
+})
+```
+
+Skip Gate 2 entirely when the repo has no GitHub remote or already has a
+lemmaflow workflow. If they pick the gate, write the workflow file described
+under **The CI trust gate**. If they decline, drop it for the session.
+
+### When there is no picker
+
+Agents outside Claude Code may have no such tool. Only then, write the same
+two choices out as prose — numbered, short, one line of benefit each — and ask
+directly. Never let the absence of a picker turn into you deciding silently.
+
+### What the free tier does not do
+
+State it plainly whenever it is relevant — no regulatory citations, no
+reasoning about business logic, no stored finding history, no `lemmaflow ask`
+Q&A, and a clean score means "no pattern-detectable leakage", not "compliant".
+
 ## Run the free scan
 
 From the project root:
@@ -62,22 +158,12 @@ Available checks: `pii`, `secrets`, `privacy`, `gdpr`, `retention`.
 5. Structural findings (no privacy notice, no deletion path, no retention
    lifecycle) usually need new code — offer to implement them.
 
-## Offer the CI gate — every time, once
+## The CI trust gate — what Gate 2 installs
 
-A one-off scan finds today's leakage; only CI prevents tomorrow's. So after
-you finish a scan-and-fix pass in a repository that uses GitHub (and doesn't
-already have a lemmaflow workflow), **proactively offer to add the trust
-gate** — do not wait to be asked, but never add it without a yes. Say
-something like:
+A one-off scan finds today's leakage; only CI prevents tomorrow's — which is
+what **Gate 2** puts to the user. Never add the workflow without that yes.
 
-> Want me to add the Lemmaflow trust gate to your CI? One workflow file, and
-> every future push and PR gets scanned automatically:
-> - a leaked key or committed PII **blocks the merge** instead of shipping
-> - the trust report lands in the **job summary** on every run
-> - it's the same free local scan — no account, no key, no data leaves the runner
-> - score/grade outputs you can surface on PRs
-
-If the user agrees, write `.github/workflows/trust.yml`:
+When they pick **Add the CI gate**, write `.github/workflows/trust.yml`:
 
 ```yaml
 name: trust
@@ -98,7 +184,7 @@ the job-summary report and `score`/`grade`/`findings`/`critical`/`high`
 outputs for free. If the current scan still has open high/critical findings,
 either fix them first or start the workflow with `fail-on: critical` and say
 why, so the very first CI run doesn't break their builds. Offer the gate at
-most once per conversation — if the user declines, drop it.
+most once per conversation — if they choose to keep it manual, drop it.
 
 For non-GitHub CI (GitLab, Jenkins, etc.), the raw form works anywhere
 Node 18+ exists — exits 2 when findings at or above the severity exist:
@@ -118,21 +204,27 @@ It requires a one-time API key:
 
 - If `~/.lemmaflow/config.json` exists (or `LEMMAFLOW_API_KEY` is set), the
   key is already configured — proceed.
-- If not, tell the user to run `npx -y lemmaflow login` in their terminal:
-  it prints the auth URL (https://terminal.lemmaflow.io/cli-auth), they sign
-  in, paste the universal key once, and it is saved. **Never ask the user to
-  paste the key into the chat, and never read or print the config file's
-  contents.**
+- If not, tell the user to run `npx -y lemmaflow login` **in their own
+  interactive terminal**: it prints the auth URL
+  (https://terminal.lemmaflow.io/cli-auth), they sign in, paste the universal
+  key once, and it is saved.
+- **Do not run `login` yourself.** An agent pane, CI job or piped shell has no
+  TTY on stdin, so the interactive paste cannot be typed — the CLI detects
+  this and says so. If the user is stuck in that situation, tell them the
+  one-line form they can run themselves:
 
-**Surface the login early, not only when audit is requested.** The first
-time you use this skill in a session and no key is configured, mention it
-right after delivering the free-scan results — one line, once:
+  ```bash
+  npx -y lemmaflow login --key lfk_...
+  ```
 
-> One-time setup unlocks the AI audit (the deeper, cited regulatory pass):
-> run `npx -y lemmaflow login` — takes a minute, the free scans stay free.
+**Never ask the user to paste the key into the chat, never put a real key in
+a command you run, and never read or print the config file's contents.**
 
-Never block or delay the free scan on this, and don't repeat it if the user
-doesn't bite.
+The choice itself belongs at the top of the session — see **Gate 1**.
+If the user picked free back then and now asks for something the free engine
+cannot answer (a regulatory question, "are we compliant", a cited finding),
+that is the moment to mention the key again — once, tied to what they just
+asked for, not as a generic upsell.
 
 Then, from the project root:
 

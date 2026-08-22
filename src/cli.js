@@ -5,7 +5,7 @@
  */
 import { createRequire } from "node:module";
 import { apiKey, authUrl, hasProjectLink, readConfig } from "./config.js";
-import { accent, banner, bold, dim, gray, green, prompt, yellow } from "./ui.js";
+import { CLI, accent, banner, bold, cmd, dim, gray, green, prompt, yellow } from "./ui.js";
 import { login, logout, whoamiCommand } from "./commands/login.js";
 import { pii, scan } from "./commands/scan.js";
 import { ask, audit, findings, init, projects, push } from "./commands/cloud.js";
@@ -31,7 +31,7 @@ const COMMANDS = {
 
 function helpText() {
   const lines = [banner(VERSION)];
-  lines.push(`  ${bold("USAGE")}   lemmaflow [command] [options]`);
+  lines.push(`  ${bold("USAGE")}   ${CLI} [command] [options]`);
   lines.push("");
   lines.push(`  ${bold("FREE — runs locally, nothing leaves this machine")}`);
   for (const [name, c] of Object.entries(COMMANDS)) {
@@ -48,7 +48,11 @@ function helpText() {
   lines.push(`    ${dim("--checks a,b      subset of: pii, secrets, privacy, gdpr, retention")}`);
   lines.push(`    ${dim("--report file.md  write a markdown report")}`);
   lines.push(`    ${dim("--fail-on sev     exit 2 when findings ≥ severity exist (CI)")}`);
-  lines.push(`    ${dim("--key lfk_…       non-interactive login")}`);
+  lines.push(`    ${dim("--key lfk_…       non-interactive login (agent panes, CI, piped shells)")}`);
+  lines.push("");
+  lines.push(`  ${bold("ENV")}`);
+  lines.push(`    ${dim("LEMMAFLOW_API_KEY   use this key and skip login entirely")}`);
+  lines.push(`    ${dim("LEMMAFLOW_API_BASE  point the CLI at another platform host")}`);
   lines.push("");
   lines.push(`  ${dim("docs: https://github.com/branecom/lemmaflow · platform: https://terminal.lemmaflow.io")}`);
   lines.push("");
@@ -111,7 +115,7 @@ export async function main(argv) {
 
   const entry = COMMANDS[command];
   if (!entry) {
-    throw new Error(`unknown command "${command}" — run \`lemmaflow help\``);
+    throw new Error(`unknown command "${command}" — run \`${cmd("help")}\``);
   }
   await entry.run(rest);
 }

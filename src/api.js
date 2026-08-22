@@ -7,6 +7,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apiBase, apiKey } from "./config.js";
+import { cmd } from "./ui.js";
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -17,7 +18,7 @@ export class ApiError extends Error {
 
 async function request(pathname, { method = "GET", body, headers = {}, raw = false } = {}) {
   const key = apiKey();
-  if (!key) throw new ApiError("no API key configured — run `lemmaflow login` first", 401);
+  if (!key) throw new ApiError(`no API key configured — run \`${cmd("login")}\` first`, 401);
 
   const res = await fetch(`${apiBase()}${pathname}`, {
     method,

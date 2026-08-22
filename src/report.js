@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { SEVERITY_ORDER } from "./engine.js";
-import { SEVERITY_COLOR, accent, bold, dim, gray, green, hr, red, yellow } from "./ui.js";
+import { SEVERITY_COLOR, accent, bold, cmd, dim, gray, green, hr, red, yellow } from "./ui.js";
 
 const SCANNER_TITLES = {
   pii: "PII EXPOSURE",
@@ -70,7 +70,7 @@ export function renderTerminal(result, { upsell = true } = {}) {
     push();
     push(dim("  These free checks are pattern-based and local. The AI audit reads your code"));
     push(dim("  like an engineer — applicability, regulatory register, cited findings:"));
-    push(`  ${accent("lemmaflow audit")}${dim("   (needs a free API key — lemmaflow login)")}`);
+    push(`  ${accent(cmd("audit"))}${dim(`   (needs a free API key — ${cmd("login")})`)}`);
   }
   push();
   return lines.join("\n");

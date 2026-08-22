@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,6 +49,28 @@ test("snapshot excludes cover secrets, vendored trees, and the ignore file", () 
       assert.ok(patterns.includes(expected), `missing ${expected}`);
     }
     assert.ok(!patterns.includes("# comment"), "comments must not become patterns");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("snapshot excludes honor .gitignore, nested ones included", () => {
+  // The funnel promises "gitignored files never leave your machine" — this
+  // is the behavior that keeps the promise true.
+  const dir = mkdtempSync(path.join(tmpdir(), "lemmaflow-gitignore-"));
+  try {
+    execFileSync("git", ["init", "-q", dir]);
+    writeFileSync(path.join(dir, ".gitignore"), "logs/\n");
+    mkdirSync(path.join(dir, "logs"));
+    mkdirSync(path.join(dir, "sub"));
+    writeFileSync(path.join(dir, "logs", "run.log"), "x");
+    writeFileSync(path.join(dir, "sub", ".gitignore"), "secret.txt\n");
+    writeFileSync(path.join(dir, "sub", "secret.txt"), "hidden");
+    writeFileSync(path.join(dir, "sub", "ok.txt"), "visible");
+    const patterns = snapshotExcludes(dir, []);
+    assert.ok(patterns.includes("logs"), "root .gitignore directory");
+    assert.ok(patterns.includes("sub/secret.txt"), "nested .gitignore file");
+    assert.ok(!patterns.includes("sub/ok.txt"), "non-ignored files stay in");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

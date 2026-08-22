@@ -74,12 +74,56 @@ const SNAPSHOT_EXCLUDES = [
 ];
 
 /**
- * The exclude set for one snapshot: the defaults, anything from the repo's
- * `.lemmaflowignore` (one pattern per line, `#` comments), and any `--exclude`
- * values from the command line.
+ * Everything git ignores, so the snapshot honors the repo's own definition
+ * of "not source" — the funnel promises that gitignored files never leave
+ * the machine, and this is what makes that promise true. `git ls-files`
+ * applies real gitignore semantics (nested files, negations); when git or
+ * the .git directory is missing, fall back to the root .gitignore's plain
+ * patterns.
+ */
+function gitIgnoredExcludes(root) {
+  const git = spawnSync(
+    "git",
+    ["-C", root, "-c", "core.quotepath=off", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory"],
+    { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+  );
+  if (!git.error && git.status === 0) {
+    return git.stdout
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((p) => {
+        // Paths with special characters come back C-quoted; unwrap or skip.
+        if (p.startsWith('"')) {
+          try {
+            return JSON.parse(p);
+          } catch {
+            return "";
+          }
+        }
+        return p;
+      })
+      .filter(Boolean)
+      .map((p) => p.replace(/\/+$/, ""));
+  }
+  try {
+    return readFileSync(path.join(root, ".gitignore"), "utf8")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#") && !l.startsWith("!"))
+      .map((l) => l.replace(/^\/+|\/+$/g, ""));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The exclude set for one snapshot: the defaults, everything git ignores,
+ * anything from the repo's `.lemmaflowignore` (one pattern per line, `#`
+ * comments), and any `--exclude` values from the command line.
  */
 export function snapshotExcludes(root, extra = []) {
-  const patterns = [...SNAPSHOT_EXCLUDES, ...extra];
+  const patterns = [...SNAPSHOT_EXCLUDES, ...gitIgnoredExcludes(root), ...extra];
   try {
     for (const line of readFileSync(path.join(root, ".lemmaflowignore"), "utf8").split("\n")) {
       const p = line.trim();

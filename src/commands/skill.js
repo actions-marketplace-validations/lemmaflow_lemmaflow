@@ -120,6 +120,8 @@ export async function skill(args) {
         "",
         `  ${bold("2. Full")} — adds the AI audit: an agent reads your code against a regulatory`,
         `     ${dim("register and cites instrument, file and line for every finding.")}`,
+        `     ${dim(".env and gitignored files never leave your machine; the uploaded")}`,
+        `     ${dim("snapshot is deleted after the audit.")}`,
         `     ${dim("Free key, one time, every project. In your own terminal, run:")}`,
         `     ${accent(cmd("login"))}`,
         `     ${dim(`it walks you through ${authUrl()} — sign in, paste the key it shows`)}`,

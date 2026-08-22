@@ -73,6 +73,7 @@ export function renderTerminal(result, { upsell = true } = {}) {
     push(dim("  like an engineer — applicability, regulatory register, cited findings:"));
     push(`  ${accent(cmd("audit"))}${dim(`   (needs a free API key — ${cmd("login")})`)}`);
     push(dim(`  get the key at ${authUrl()} — sign in, copy, done`));
+    push(dim("  .env + gitignored files never leave this machine; the snapshot is deleted after the audit"));
   }
   push();
   return lines.join("\n");

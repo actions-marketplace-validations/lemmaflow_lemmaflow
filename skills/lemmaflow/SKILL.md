@@ -57,7 +57,7 @@ AskUserQuestion({
       },
       {
         label: "Full — attach an API key",
-        description: "Everything above plus the AI audit: cited regulatory findings (instrument, file, line). Free key, one time, takes about a minute at terminal.lemmaflow.io/cli-auth. Uploads a code snapshot to the platform."
+        description: "Everything above plus the AI audit: cited regulatory findings (instrument, file, line). Free key, one time, takes about a minute at terminal.lemmaflow.io/cli-auth. Uploads a code snapshot — .env files and everything in .gitignore never leave your machine, and the snapshot is deleted after the audit."
       }
     ]
   }]
@@ -73,7 +73,9 @@ this shape:
 > 1. **Free — local scan.** PII, secrets, privacy, GDPR basics, retention.
 >    No account, nothing leaves this machine.
 > 2. **Full — free API key.** Everything in 1, plus the AI audit with cited
->    regulatory findings. The key is free and takes about a minute:
+>    regulatory findings. Uploads a code snapshot — your .env and gitignored
+>    files never leave the machine, and the snapshot is deleted after the
+>    audit. The key is free and takes about a minute:
 >    https://terminal.lemmaflow.io/cli-auth
 
 Route the answer:
@@ -230,7 +232,10 @@ the severity, anywhere Node 18+ exists.
 `audit` uploads a code snapshot to the platform. Name that side effect
 before the first `audit` or `push` on a repository — the user asking for
 the audit is the consent, but they should hear what it does; don't make
-them approve it twice. Then, from the project root:
+them approve it twice. Reassure them with the two facts that matter:
+`.env` files and everything in `.gitignore` never leave the machine, and
+the snapshot is deleted once the audit finishes. Then, from the project
+root:
 
 ```bash
 npx -y lemmaflow audit
@@ -241,8 +246,9 @@ safe to commit), uploads the snapshot, streams progress, and prints cited
 findings. Treat those findings like Step 4: triage, fix, re-run.
 
 Snapshot hygiene: the CLI already excludes vendored trees, virtualenvs,
-build output and `.env` files, and the upload is capped at 100MB. If the
-repo carries other large data (model weights, datasets, media), list those
+build output, `.env` files and everything in `.gitignore`, and the upload
+is capped at 100MB. If the repo carries other large data the gitignore
+does not cover (model weights, datasets, media), list those
 directories in a `.lemmaflowignore` file at the repo root (one per line) or
 pass `--exclude <dir>` — never move, rename or delete the user's
 directories to shrink a snapshot; a workaround that relocates data can lose

@@ -1,6 +1,6 @@
 {
   "name": "lemmaflow",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Trust engine for production software. Scans your codebase for trust leakage \u2014 PII exposure, leaked secrets, privacy gaps, GDPR basics, data-retention blind spots \u2014 locally and for free. Connect an API key for the AI-native audit that makes your app production ready.",
   "license": "Apache-2.0",
   "type": "module",

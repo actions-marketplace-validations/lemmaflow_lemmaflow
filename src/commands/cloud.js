@@ -129,6 +129,43 @@ export async function projects() {
   }
 }
 
+/**
+ * The platform answers in typed blocks — `{kind:"text", body}` and
+ * `{kind:"table", head, rows}`. The first printer here only knew a
+ * `block.text` shape the server never sends, so every answer rendered as
+ * silence; render what actually arrives, and keep the legacy shapes as
+ * fallbacks rather than assumptions.
+ */
+export function renderAskBlocks(result) {
+  const lines = [];
+  for (const block of result?.blocks ?? []) {
+    if (typeof block === "string") {
+      lines.push(block, "");
+    } else if (typeof block?.body === "string") {
+      lines.push(block.body, "");
+    } else if (typeof block?.text === "string") {
+      lines.push(block.text, "");
+    } else if (Array.isArray(block?.rows)) {
+      const table = [...(Array.isArray(block.head) ? [block.head] : []), ...block.rows].map((r) =>
+        (Array.isArray(r) ? r : [r]).map(String),
+      );
+      const widths = table.reduce(
+        (w, row) => row.map((cell, i) => Math.max(w[i] ?? 0, cell.length)),
+        [],
+      );
+      for (const row of table) {
+        lines.push(`  ${row.map((cell, i) => cell.padEnd(widths[i])).join("  ")}`);
+      }
+      lines.push("");
+    }
+  }
+  if (lines.length === 0 && result?.summary) lines.push(result.summary, "");
+  if (Array.isArray(result?.followups) && result.followups.length > 0) {
+    lines.push(...result.followups.map((f) => dim(`  ? ${f}`)), "");
+  }
+  return lines.join("\n");
+}
+
 export async function ask(args) {
   const query = args.filter((a) => !a.startsWith("--")).join(" ").trim();
   if (!query) throw new Error(`usage: ${cmd('ask "your question"')}`);
@@ -140,11 +177,9 @@ export async function ask(args) {
 
   const result = await apiAsk(query, link?.projectId, step);
   process.stdout.write("\n");
-  for (const block of result.blocks ?? []) {
-    if (typeof block?.text === "string") process.stdout.write(`${block.text}\n\n`);
-    else if (typeof block === "string") process.stdout.write(`${block}\n\n`);
-  }
-  if (!result.blocks?.length && result.summary) process.stdout.write(`${result.summary}\n`);
+  const rendered = renderAskBlocks(result);
+  if (rendered.trim()) process.stdout.write(`${rendered}\n`);
+  else fail("the platform returned an answer this CLI version could not render — update with: npm i -g lemmaflow");
 }
 
 export { fail };

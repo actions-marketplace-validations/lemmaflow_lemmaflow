@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { snapshotExcludes } from "../src/api.js";
+import { renderAskBlocks } from "../src/commands/cloud.js";
 
 const BIN = fileURLToPath(new URL("../bin/lemmaflow.js", import.meta.url));
 
@@ -38,6 +39,27 @@ test("--help on a subcommand prints help instead of running it", () => {
   });
   assert.match(out, /USAGE/);
   assert.doesNotMatch(out, /packing|uploading/);
+});
+
+test("ask renders the block shapes the platform actually sends", () => {
+  // The server answers in {kind:"text", body} and {kind:"table", head, rows}
+  // frames; a printer that only knew a block.text shape rendered every
+  // answer as silence — twice in one live session.
+  const out = renderAskBlocks({
+    blocks: [
+      { kind: "text", body: "DPDP applies to your project." },
+      { kind: "table", head: ["#", "SOURCE"], rows: [["1", "DPDP Act 2023"]] },
+    ],
+    followups: ["What about CERT-In?"],
+  });
+  assert.match(out, /DPDP applies to your project\./);
+  assert.match(out, /1\s+DPDP Act 2023/);
+  assert.match(out, /What about CERT-In\?/);
+  // Legacy shapes still render rather than being assumed.
+  assert.match(renderAskBlocks({ blocks: ["plain string"] }), /plain string/);
+  assert.match(renderAskBlocks({ blocks: [{ text: "old shape" }] }), /old shape/);
+  assert.match(renderAskBlocks({ blocks: [], summary: "just a summary" }), /just a summary/);
+  assert.equal(renderAskBlocks({ blocks: [{ kind: "mystery" }] }).trim(), "");
 });
 
 test("snapshot excludes cover secrets, vendored trees, and the ignore file", () => {

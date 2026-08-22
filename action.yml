@@ -1,5 +1,5 @@
 name: "Lemmaflow Trust Scan"
-description: "Trust engine for production software — scan every push for PII exposure, leaked secrets, privacy gaps, GDPR basics and data-retention blind spots. Fails CI on trust leakage, fully local, zero config."
+description: "Fail CI on trust leakage: PII exposure, leaked secrets, privacy gaps, GDPR basics and data retention. Local, zero config."
 author: "Lemmaflow"
 
 branding:

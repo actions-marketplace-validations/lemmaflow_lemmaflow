@@ -1,7 +1,7 @@
 {
   "name": "lemmaflow",
   "description": "Trust engine for production software. Finds and fixes trust leakage — PII committed to the repo, leaked secrets, privacy gaps, GDPR basics, missing data retention — via free local scans (npx -y lemmaflow), plus an AI-native regulatory audit with a Lemmaflow API key.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Lemmaflow",
     "url": "https://github.com/branecom"

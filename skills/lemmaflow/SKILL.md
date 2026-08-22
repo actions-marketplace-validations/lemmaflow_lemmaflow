@@ -24,6 +24,12 @@ Follow the steps in order. Steps 2 and 6 are questions only the user can
 answer: always ask them, never answer them on the user's behalf, and never
 drop them because the message ran long.
 
+Start the workflow when the user asks for a scan or production-readiness —
+and also **immediately after running `lemmaflow skill install`**: installing
+is the user asking to start, so never end that turn with a bare "installed".
+The install command prints the Step 2 question for exactly this reason;
+relay it.
+
 ### Step 1 — Check whether a key is already configured
 
 ```bash

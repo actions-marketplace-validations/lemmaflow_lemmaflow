@@ -54,6 +54,21 @@ test("snapshot excludes cover secrets, vendored trees, and the ignore file", () 
   }
 });
 
+test("the post-install funnel addresses whoever is actually reading it", async () => {
+  const { installFunnel } = await import("../src/commands/skill.js");
+  // Agents summarize install output and drop marketing prose — the funnel
+  // survives only as an explicit instruction with the question to relay.
+  const agent = installFunnel(false);
+  assert.match(agent, /for the agent running this install/);
+  assert.match(agent, /do not end your turn/);
+  assert.match(agent, /Reply 1 or 2/);
+  assert.match(agent, /cli-auth/);
+  // A human at a TTY gets options to act on directly, not agent instructions.
+  const human = installFunnel(true);
+  assert.match(human, /Two ways to run it/);
+  assert.doesNotMatch(human, /agent running this install/);
+});
+
 test("snapshot excludes honor .gitignore, nested ones included", () => {
   // The funnel promises "gitignored files never leave your machine" — this
   // is the behavior that keeps the promise true.

@@ -151,12 +151,17 @@ Rules that protect the key (it is password-equivalent):
 - Do not run `login` yourself — agent panes, CI and piped shells have no TTY
   on stdin, so the interactive paste cannot happen; the CLI detects this and
   fails with the same advice.
-- If the user can only work in a non-TTY terminal, they can run
-  `npx -y lemmaflow login --key lfk_…` or set `LEMMAFLOW_API_KEY`
-  themselves. Only offer these forms in that situation — the plain `login`
-  flow is what hands them a key they don't have yet.
 - Never ask for the key in chat, never put a real key in a command you run,
   never read or print the config file.
+- If the user pastes the key into chat anyway: do not use it and do not
+  repeat it back. Tell them the interactive `login` prompt is still the
+  right place for it (the prompt is hidden — nothing lands in shell
+  history), and that a key that has been through a chat transcript should
+  be rotated on the auth page after they finish connecting. Prefer the
+  interactive prompt over `login --key lfk_…` whenever the user has a
+  terminal — the `--key` form writes the key into shell history, and is
+  only for environments with no TTY at all (there, `LEMMAFLOW_API_KEY`
+  also works).
 - After the user says the key is in, confirm with `npx -y lemmaflow whoami`
   and continue to Step 7.
 
@@ -222,9 +227,10 @@ the severity, anywhere Node 18+ exists.
 
 ### Step 7 — Run the AI audit (key configured)
 
-`audit` uploads a code snapshot to the platform — name that side effect and
-get the user's OK before the first `audit` or `push` on a repository. Then,
-from the project root:
+`audit` uploads a code snapshot to the platform. Name that side effect
+before the first `audit` or `push` on a repository — the user asking for
+the audit is the consent, but they should hear what it does; don't make
+them approve it twice. Then, from the project root:
 
 ```bash
 npx -y lemmaflow audit
@@ -233,6 +239,14 @@ npx -y lemmaflow audit
 It creates or links a platform project (`.lemmaflow.json`, no secret in it,
 safe to commit), uploads the snapshot, streams progress, and prints cited
 findings. Treat those findings like Step 4: triage, fix, re-run.
+
+Snapshot hygiene: the CLI already excludes vendored trees, virtualenvs,
+build output and `.env` files, and the upload is capped at 100MB. If the
+repo carries other large data (model weights, datasets, media), list those
+directories in a `.lemmaflowignore` file at the repo root (one per line) or
+pass `--exclude <dir>` — never move, rename or delete the user's
+directories to shrink a snapshot; a workaround that relocates data can lose
+it if the session dies partway.
 
 Other platform commands: `findings` (stored findings), `projects`,
 `ask "question"` (compliance Q&A grounded in the linked project), `whoami`.

@@ -3,8 +3,7 @@
  * touches this file; nothing here runs without an explicit pro command.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { apiBase, apiKey } from "./config.js";
 import { cmd } from "./ui.js";
@@ -60,54 +59,81 @@ export async function listFindings(projectId) {
 }
 
 /**
+ * What a snapshot never carries. Mirrors the free scan's walker (a 7.5GB
+ * vendor/ tree once rode along because the two lists had drifted), plus the
+ * files whose whole point is to hold secrets — a trust scanner uploading a
+ * `.env` to its own platform would be the leak it exists to catch.
+ */
+const SNAPSHOT_EXCLUDES = [
+  "node_modules", "vendor", "dist", "build", "out",
+  ".next", ".nuxt", ".svelte-kit",
+  ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+  "target", ".gradle", ".idea", ".vscode", ".cache", "coverage",
+  ".terraform", ".serverless", ".turbo",
+  ".env", ".env.*", "*.pem",
+];
+
+/**
+ * The exclude set for one snapshot: the defaults, anything from the repo's
+ * `.lemmaflowignore` (one pattern per line, `#` comments), and any `--exclude`
+ * values from the command line.
+ */
+export function snapshotExcludes(root, extra = []) {
+  const patterns = [...SNAPSHOT_EXCLUDES, ...extra];
+  try {
+    for (const line of readFileSync(path.join(root, ".lemmaflowignore"), "utf8").split("\n")) {
+      const p = line.trim();
+      if (p && !p.startsWith("#")) patterns.push(p.replace(/\/+$/, ""));
+    }
+  } catch {
+    /* no ignore file — the defaults stand */
+  }
+  return patterns;
+}
+
+const SNAPSHOT_LIMIT = 100 * 1024 * 1024;
+const OVERSIZE_HINT =
+  "List the large directories in a .lemmaflowignore file (one per line) or pass --exclude <dir>, then rerun.";
+
+/**
  * Packs the working tree with the system tar (present on macOS, Linux, WSL
  * and Git Bash — the same requirement the platform's own connect script has)
  * and uploads it as the project snapshot.
+ *
+ * The tarball streams to stdout instead of a temp file: GNU tar parses a
+ * `C:\...` argument to -f as a remote host:path, so a temp-file path broke
+ * every Git Bash user on Windows (bsdtar in PowerShell was fine, which is
+ * why it slipped through). Both tars write `-f -` identically.
  */
-export async function uploadSnapshot(projectId, root, onStep = () => {}) {
-  const tarball = path.join(tmpdir(), `lemmaflow-snapshot-${projectId}-${Date.now()}.tar.gz`);
+export async function uploadSnapshot(projectId, root, onStep = () => {}, extraExcludes = []) {
   onStep(`packing ${root}`);
   const tar = spawnSync(
     "tar",
-    [
-      "-czf",
-      tarball,
-      "--exclude-vcs",
-      "--exclude=node_modules",
-      "--exclude=dist",
-      "--exclude=build",
-      "--exclude=.next",
-      "--exclude=.venv",
-      "--exclude=venv",
-      "--exclude=__pycache__",
-      "--exclude=target",
-      "--exclude=.cache",
-      ".",
-    ],
-    // Relative paths on purpose: GNU tar on Windows parses `C:\...` as a
-    // remote host:path. cwd does the anchoring instead.
-    { cwd: root, stdio: "pipe" },
+    ["-czf", "-", "--exclude-vcs", ...snapshotExcludes(root, extraExcludes).map((p) => `--exclude=${p}`), "."],
+    // Relative input path for the same drive-letter reason; cwd anchors it.
+    { cwd: root, stdio: "pipe", maxBuffer: SNAPSHOT_LIMIT + 1024 * 1024 },
   );
-  if (tar.status !== 0) {
-    throw new Error(`tar failed: ${tar.stderr?.toString().trim() || "is tar installed? (macOS/Linux/WSL/Git Bash)"}`);
+  if (tar.error?.code === "ENOBUFS") {
+    throw new Error(`snapshot exceeds the 100MB limit. ${OVERSIZE_HINT}`);
+  }
+  if (tar.error || tar.status !== 0) {
+    throw new Error(
+      `tar failed: ${tar.error?.message || tar.stderr?.toString().trim() || "is tar installed? (macOS/Linux/WSL/Git Bash)"}`,
+    );
   }
 
-  try {
-    const body = readFileSync(tarball);
-    if (body.length > 100 * 1024 * 1024) {
-      throw new Error(`snapshot is ${Math.round(body.length / 1048576)}MB — the limit is 100MB. Exclude large data directories.`);
-    }
-    onStep(`uploading ${Math.ceil(body.length / 1024)}KB`);
-    const res = await request(`/api/projects/${projectId}/snapshot`, {
-      method: "POST",
-      raw: true,
-      body,
-      headers: { "Content-Type": "application/gzip" },
-    });
-    return res.json();
-  } finally {
-    rmSync(tarball, { force: true });
+  const body = tar.stdout;
+  if (body.length > SNAPSHOT_LIMIT) {
+    throw new Error(`snapshot is ${Math.round(body.length / 1048576)}MB — the limit is 100MB. ${OVERSIZE_HINT}`);
   }
+  onStep(`uploading ${Math.ceil(body.length / 1024)}KB`);
+  const res = await request(`/api/projects/${projectId}/snapshot`, {
+    method: "POST",
+    raw: true,
+    body,
+    headers: { "Content-Type": "application/gzip" },
+  });
+  return res.json();
 }
 
 /**

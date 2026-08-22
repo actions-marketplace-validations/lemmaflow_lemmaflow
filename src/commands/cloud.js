@@ -44,19 +44,28 @@ export async function init() {
   step(`next: ${accent(cmd("audit"))} — uploads a snapshot and runs the AI audit`);
 }
 
-export async function push() {
+/** `--exclude a --exclude b` → ["a", "b"]. */
+function excludeArgs(args = []) {
+  const extra = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--exclude" && args[i + 1]) extra.push(args[++i]);
+  }
+  return extra;
+}
+
+export async function push(args = []) {
   await ensureAuth();
   const { projectId } = await ensureProject();
-  const result = await uploadSnapshot(projectId, process.cwd(), step);
+  const result = await uploadSnapshot(projectId, process.cwd(), step, excludeArgs(args));
   ok(`snapshot uploaded — ${result.fileCount} files, project is ${result.status}`);
 }
 
-export async function audit() {
+export async function audit(args = []) {
   await ensureAuth();
   const { projectId } = await ensureProject();
 
   // Always audit what's on disk right now, not a stale snapshot.
-  const uploaded = await uploadSnapshot(projectId, process.cwd(), step);
+  const uploaded = await uploadSnapshot(projectId, process.cwd(), step, excludeArgs(args));
   ok(`snapshot ready (${uploaded.fileCount} files)`);
 
   step("AI audit running — the agent reads your code against the regulatory register");

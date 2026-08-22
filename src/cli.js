@@ -49,6 +49,8 @@ function helpText() {
   lines.push(`    ${dim("--report file.md  write a markdown report")}`);
   lines.push(`    ${dim("--fail-on sev     exit 2 when findings ≥ severity exist (CI)")}`);
   lines.push(`    ${dim("--key lfk_…       non-interactive login (agent panes, CI, piped shells)")}`);
+  lines.push(`    ${dim("--exclude dir     keep a directory out of the audit/push snapshot")}`);
+  lines.push(`    ${dim("                  (.lemmaflowignore in the repo root does the same, one per line)")}`);
   lines.push("");
   lines.push(`  ${bold("ENV")}`);
   lines.push(`    ${dim("LEMMAFLOW_API_KEY   use this key and skip login entirely")}`);
@@ -116,6 +118,13 @@ export async function main(argv) {
   const entry = COMMANDS[command];
   if (!entry) {
     throw new Error(`unknown command "${command}" — run \`${cmd("help")}\``);
+  }
+  // A help flag must never fall through to the command itself: `audit --help`
+  // once launched a real audit — and a multi-GB snapshot upload — because the
+  // flag went unrecognized.
+  if (rest.includes("--help") || rest.includes("-h")) {
+    process.stdout.write(helpText());
+    return;
   }
   await entry.run(rest);
 }

@@ -125,10 +125,29 @@ Then tell your agent: *"make this app production ready"*. It will run
 `npx -y lemmaflow scan --json`, fix what's mechanical, flag what needs you
 (key rotation, history purges), and re-run until the score stops climbing.
 
-## CI
+## CI — the GitHub Action
 
 ```yaml
 # .github/workflows/trust.yml
+name: trust
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: branecom/lemmaflow@v0
+        with:
+          fail-on: high        # fail the job on high+ findings ("" = report only)
+          # checks: pii,secrets  # optional subset
+          # report: trust.md     # optional markdown artifact
+```
+
+The trust report lands in the job summary on every run, and the action
+exposes `score`, `grade`, `findings`, `critical` and `high` as outputs for
+downstream steps. Or skip the action and call the CLI directly:
+
+```yaml
 - run: npx -y lemmaflow scan --fail-on high
 ```
 

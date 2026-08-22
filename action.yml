@@ -1,0 +1,102 @@
+name: "Lemmaflow Trust Scan"
+description: "Trust engine for production software — scan every push for PII exposure, leaked secrets, privacy gaps, GDPR basics and data-retention blind spots. Fails CI on trust leakage, fully local, zero config."
+author: "Lemmaflow"
+
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  path:
+    description: "Directory to scan, relative to the workspace."
+    required: false
+    default: "."
+  checks:
+    description: "Comma-separated subset of checks to run: pii, secrets, privacy, gdpr, retention. Empty runs all five."
+    required: false
+    default: ""
+  fail-on:
+    description: "Fail the job when findings at or above this severity exist: critical, high, medium, low. Empty never fails the job."
+    required: false
+    default: "high"
+  report:
+    description: "Also write the markdown trust report to this path (pair with actions/upload-artifact). The report is always added to the job summary regardless."
+    required: false
+    default: ""
+  version:
+    description: "lemmaflow version to run (an npm version or dist-tag)."
+    required: false
+    default: "latest"
+
+outputs:
+  score:
+    description: "Trust score, 0-100."
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: "Letter grade: A, B, C, D or F."
+    value: ${{ steps.scan.outputs.grade }}
+  findings:
+    description: "Total number of findings."
+    value: ${{ steps.scan.outputs.findings }}
+  critical:
+    description: "Number of critical findings."
+    value: ${{ steps.scan.outputs.critical }}
+  high:
+    description: "Number of high findings."
+    value: ${{ steps.scan.outputs.high }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        CHECKS: ${{ inputs.checks }}
+        FAIL_ON: ${{ inputs['fail-on'] }}
+        REPORT_PATH: ${{ inputs.report }}
+        LF_VERSION: ${{ inputs.version }}
+      run: |
+        set -u
+        JSON="$RUNNER_TEMP/lemmaflow-result.json"
+        MD="$RUNNER_TEMP/lemmaflow-report.md"
+
+        ARGS=(scan "$SCAN_PATH" --json --report "$MD")
+        [ -n "$CHECKS" ] && ARGS+=(--checks "$CHECKS")
+        [ -n "$FAIL_ON" ] && ARGS+=(--fail-on "$FAIL_ON")
+
+        # The scan exits 2 when --fail-on trips; capture it so the summary and
+        # outputs are still written before the job fails.
+        set +e
+        npx -y "lemmaflow@$LF_VERSION" "${ARGS[@]}" > "$JSON"
+        CODE=$?
+        set -e
+
+        if [ ! -s "$JSON" ]; then
+          echo "::error::lemmaflow produced no output (exit $CODE)"
+          exit "${CODE:-1}"
+        fi
+
+        JSON_FILE="$JSON" node -e '
+          const r = require(process.env.JSON_FILE);
+          const fs = require("fs");
+          const out = [
+            `score=${r.score}`,
+            `grade=${r.grade.letter}`,
+            `findings=${r.findings.length}`,
+            `critical=${r.counts.critical}`,
+            `high=${r.counts.high}`,
+          ].join("\n") + "\n";
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
+          console.log(`Trust score ${r.score}/100 [${r.grade.letter}] — ${r.grade.verdict}`);
+          console.log(`${r.counts.critical} critical · ${r.counts.high} high · ${r.counts.medium} medium · ${r.counts.low} low · ${r.counts.info} info`);
+        '
+
+        cat "$MD" >> "$GITHUB_STEP_SUMMARY"
+
+        if [ -n "$REPORT_PATH" ]; then
+          mkdir -p "$(dirname "$REPORT_PATH")" 2>/dev/null || true
+          cp "$MD" "$REPORT_PATH"
+        fi
+
+        exit "$CODE"

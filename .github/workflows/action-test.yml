@@ -1,0 +1,43 @@
+name: action-test
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # Plant a known trust leak, scan it with the action, assert it is found and
+  # that fail-on trips the exit code.
+  finds-planted-leak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plant a leaky fixture
+        run: |
+          mkdir -p fixture/src
+          printf 'const key = "sk_live_abcdefghij1234567890";\nconsole.log("signup", req.body.email);\n' > fixture/src/app.js
+      - name: Scan the fixture (expected to fail the step)
+        id: scan
+        continue-on-error: true
+        uses: ./
+        with:
+          path: fixture
+          fail-on: high
+      - name: Assert the leak was found and the gate tripped
+        run: |
+          test "${{ steps.scan.outcome }}" = "failure"
+          test "${{ steps.scan.outputs.critical }}" -ge 1
+          test "${{ steps.scan.outputs.score }}" -lt 90
+          echo "gate tripped as expected: score=${{ steps.scan.outputs.score }} grade=${{ steps.scan.outputs.grade }}"
+
+  # The action must also pass cleanly in report-only mode on this repo itself.
+  report-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: scan
+        uses: ./
+        with:
+          fail-on: ""
+      - run: |
+          test -n "${{ steps.scan.outputs.score }}"
+          echo "score=${{ steps.scan.outputs.score }} grade=${{ steps.scan.outputs.grade }} findings=${{ steps.scan.outputs.findings }}"

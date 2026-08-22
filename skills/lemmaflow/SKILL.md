@@ -24,9 +24,15 @@ call, and do not ask the second before the first is resolved.
 
 ### Gate 1 — free or full, before anything is scanned
 
-Fire this the first time the skill is used in a session, **before the first
-scan**, unless a key is already configured (`~/.lemmaflow/config.json` exists
-or `LEMMAFLOW_API_KEY` is set — then skip straight to scanning).
+Fire this at the first of these two moments, whichever comes first:
+
+- **immediately after `lemmaflow skill install`** — installing is the user
+  asking to start, so never end that turn with a bare "installed"; the CLI
+  prints both options in its own output for you to put to them, and
+- **before the first scan**, if the skill was already installed.
+
+Skip it entirely when a key is already configured (`~/.lemmaflow/config.json`
+exists or `LEMMAFLOW_API_KEY` is set) — go straight to scanning.
 
 ```
 AskUserQuestion({
@@ -53,17 +59,25 @@ Then:
 - **Free** → run the scan now. Do not re-pitch the key after every result;
   raise it again only if they later ask something the free engine genuinely
   cannot answer ("are we compliant?", "which law?").
-- **Full** → give them the one-liner below **and start the free scan while
+- **Full** → give them the setup command below **and start the free scan while
   they fetch the key**. Never sit idle waiting for a paste. When the key
   lands, `npx -y lemmaflow audit` is the follow-up.
 
+They run this themselves, in their own terminal:
+
 ```bash
-npx -y lemmaflow login --key lfk_...
+npx -y lemmaflow login
 ```
 
-They get the key at https://terminal.lemmaflow.io/cli-auth — one time,
-account-wide, unlocks every project on the machine. They run it themselves in
-their own terminal; see the key-handling rules under **The AI audit**.
+It prints the auth URL (https://terminal.lemmaflow.io/cli-auth), they sign in
+there, and paste the key it shows once. One time, account-wide, unlocks every
+project on the machine.
+
+Give them **that** command — not `login --key lfk_…`. They have no key yet;
+`login` is what hands them one, and the `--key` form is for terminals that
+cannot take an interactive paste. The CLI names that form itself when it
+detects one, so do not pre-empt it. See the key-handling rules under
+**The AI audit**.
 
 ### Gate 2 — where it should keep running, once Gate 1 is resolved
 

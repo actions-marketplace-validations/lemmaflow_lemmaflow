@@ -17,7 +17,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { accent, bold, canPrompt, cmd, dim, ok, step } from "../ui.js";
+import { authUrl } from "../config.js";
+import { accent, bold, cmd, dim, ok, step, warn } from "../ui.js";
 
 const SKILL_DIR = fileURLToPath(new URL("../../skills/lemmaflow", import.meta.url));
 const SKILL_REL = ".claude/skills/lemmaflow/SKILL.md";
@@ -71,7 +72,11 @@ export async function skill(args) {
     throw new Error(`usage: ${cmd("skill [install|show] [--global] [--no-agents]")}`);
   }
 
-  const global = args.includes("--global");
+  // Agents often run with the home directory as cwd. Writing a project file
+  // there pollutes the user's profile and helps nobody, so treat it as the
+  // global install it effectively is.
+  const atHome = path.resolve(process.cwd()) === path.resolve(homedir());
+  const global = args.includes("--global") || atHome;
   const root = global ? homedir() : process.cwd();
   const target = path.join(root, ".claude", "skills", "lemmaflow");
 
@@ -93,14 +98,33 @@ export async function skill(args) {
     }
   }
 
+  if (atHome && !args.includes("--global")) {
+    warn("installed globally — this ran from your home directory, not a project");
+    step(`run it inside a repository to point that project's ${bold("AGENTS.md")} at the skill too`);
+  }
+
+  // The install is the top of the funnel: whoever just ran it is deciding
+  // right now which engine they want, so lay both out with the setup step
+  // spelled in full. `login` on its own walks the user through the key —
+  // handing them `--key lfk_…` presumes a key they do not have yet.
   const { apiKey } = await import("../config.js");
   if (!apiKey()) {
-    // The interactive form only exists where a keyboard does; agent panes and
-    // CI get the one-liner they can actually run.
-    step(
-      canPrompt()
-        ? `unlock the AI audit now (one-time): ${accent(cmd("login"))}`
-        : `unlock the AI audit (one-time, in your own terminal): ${accent(cmd("login --key lfk_…"))}`,
+    process.stdout.write(
+      [
+        "",
+        `  ${bold("Two ways to run it. Pick one:")}`,
+        "",
+        `  ${bold("1. Free")} — five local checks: PII, secrets, privacy, GDPR basics, retention.`,
+        `     ${dim("No account, nothing leaves this machine. Works right now:")}`,
+        `     ${accent(cmd("scan"))}`,
+        "",
+        `  ${bold("2. Full")} — adds the AI audit: an agent reads your code against a regulatory`,
+        `     ${dim("register and cites instrument, file and line for every finding.")}`,
+        `     ${dim("Free key, one time, every project. In your own terminal, run:")}`,
+        `     ${accent(cmd("login"))}`,
+        `     ${dim(`it walks you through ${authUrl()} — sign in, paste the key it shows`)}`,
+        "",
+      ].join("\n"),
     );
   }
 

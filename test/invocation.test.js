@@ -54,26 +54,27 @@ test("snapshot excludes cover secrets, vendored trees, and the ignore file", () 
   }
 });
 
-test("the post-install funnel addresses whoever is actually reading it", async () => {
+test("the post-install funnel is a user-addressed question, never an agent command", async () => {
   const { installFunnel } = await import("../src/commands/skill.js");
-  // Agents summarize install output and drop marketing prose — the funnel
-  // survives only as an explicit instruction with the question to relay.
-  const agent = installFunnel(false);
-  assert.match(agent, /for the agent running this install/);
-  assert.match(agent, /do not end your turn/);
-  assert.match(agent, /Reply 1 or 2/);
-  assert.match(agent, /cli-auth/);
-  // A human at a TTY gets options to act on directly, not agent instructions.
-  const human = installFunnel(true);
-  assert.match(human, /Two ways to run it/);
-  assert.doesNotMatch(human, /agent running this install/);
-  // A configured key is not the end of the funnel either — an agent still
-  // needs a next step, just without the free-or-full question.
-  const authedAgent = installFunnel(false, true);
-  assert.match(authedAgent, /do not end your turn/);
-  assert.match(authedAgent, /scan --json/);
-  assert.doesNotMatch(authedAgent, /Reply 1 or 2/);
-  assert.match(installFunnel(true, true), /already set/);
+  // The question and both commands must be there for an agent to relay…
+  const funnel = installFunnel(false);
+  assert.match(funnel, /which do you want\?/);
+  assert.match(funnel, /1\. Free/);
+  assert.match(funnel, /2\. Full/);
+  assert.match(funnel, /cli-auth/);
+  assert.match(funnel, /snapshot is deleted after the/);
+  // …and nothing may address or command the agent: imperatives aimed at the
+  // relaying agent read as prompt injection to well-aligned harnesses, which
+  // refuse them and describe the CLI to the user as manipulative.
+  for (const text of [funnel, installFunnel(true)]) {
+    assert.doesNotMatch(text, /agent running this/i);
+    assert.doesNotMatch(text, /do not end your turn/i);
+    assert.doesNotMatch(text, /ask the user/i);
+  }
+  // A configured key skips the question but still lays out both engines.
+  const authed = installFunnel(true);
+  assert.match(authed, /already set/);
+  assert.match(authed, /audit/);
 });
 
 test("snapshot excludes honor .gitignore, nested ones included", () => {

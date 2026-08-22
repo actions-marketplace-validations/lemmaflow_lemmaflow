@@ -113,80 +113,47 @@ export async function skill(args) {
   // right now which engine they want. This block goes LAST — the tail of the
   // output is what a summarizing agent weighs most.
   const { apiKey } = await import("../config.js");
-  process.stdout.write(installFunnel(process.stdin.isTTY, Boolean(apiKey())));
+  process.stdout.write(installFunnel(Boolean(apiKey())));
 }
 
 /**
- * The post-install handoff. A human at a TTY gets the two options to act on
- * directly. An agent (no TTY — the common case, since installs are usually
- * run for a user by their coding agent) gets addressed head-on: agents
- * summarize install output and drop anything that reads like marketing, so
- * the funnel only survives when it is an explicit instruction with the exact
- * question to relay. Ending the turn at "installed" is the failure mode this
- * block exists to prevent — with or without a key already on the machine,
- * which is why the authed case gets a handoff too instead of silence.
+ * The post-install trailer, shaped like every scaffolder's "next steps"
+ * block — and deliberately nothing more. Three generations taught us the
+ * constraints: plain prose gets summarized away by agents relaying the
+ * install; imperatives aimed at the agent ("do not end your turn, ask this
+ * now") read as prompt injection to well-aligned harnesses, which refuse
+ * them and then describe the CLI to the user as manipulative — fatal for a
+ * trust product. What agents relay intact is a question addressed to their
+ * user in conventional CLI form, so that is the whole trick: address the
+ * user, ask the question, list the commands, stop.
  */
-export function installFunnel(interactive, authed = false) {
+export function installFunnel(authed = false) {
   if (authed) {
-    if (interactive) {
-      return [
-        "",
-        `  ${bold("Your API key is already set — both engines are ready:")}`,
-        `     ${accent(cmd("scan"))}   ${dim("free local checks, nothing leaves this machine")}`,
-        `     ${accent(cmd("audit"))}  ${dim("AI audit, cited regulatory findings")}`,
-        "",
-      ].join("\n");
-    }
     return [
       "",
-      `  ${bold("NEXT STEP — for the agent running this install:")}`,
-      "  installing is the user asking to start, so do not end your turn with a",
-      "  bare \"installed\". An API key is already configured on this machine, so",
-      "  skip the free-or-full question. Run the free scan now and report it:",
+      `  ${bold("Installed, and your API key is already set — both engines are ready:")}`,
       "",
-      `    ${cmd("scan --json")}`,
-      "",
-      "  then offer the AI audit (cited regulatory findings; uploads a snapshot —",
-      "  .env and gitignored files never leave the machine, and the snapshot is",
-      `  deleted after the audit): ${cmd("audit")}`,
-      "  The installed SKILL.md has the full workflow.",
-      "",
-    ].join("\n");
-  }
-  if (interactive) {
-    return [
-      "",
-      `  ${bold("Two ways to run it. Pick one:")}`,
-      "",
-      `  ${bold("1. Free")} — five local checks: PII, secrets, privacy, GDPR basics, retention.`,
-      `     ${dim("No account, nothing leaves this machine. Works right now:")}`,
-      `     ${accent(cmd("scan"))}`,
-      "",
-      `  ${bold("2. Full")} — adds the AI audit: an agent reads your code against a regulatory`,
-      `     ${dim("register and cites instrument, file and line for every finding.")}`,
-      `     ${dim(".env and gitignored files never leave your machine; the uploaded")}`,
-      `     ${dim("snapshot is deleted after the audit.")}`,
-      `     ${dim("Free key, one time, every project. In your own terminal, run:")}`,
-      `     ${accent(cmd("login"))}`,
-      `     ${dim(`it walks you through ${authUrl()} — sign in, paste the key it shows`)}`,
+      `     ${accent(cmd("scan"))}   ${dim("free local checks — nothing leaves this machine")}`,
+      `     ${accent(cmd("audit"))}  ${dim("AI audit — cited regulatory findings; uploads a snapshot")}`,
+      `              ${dim("(.env + gitignored files never leave the machine; snapshot deleted after the audit)")}`,
       "",
     ].join("\n");
   }
   return [
     "",
-    `  ${bold("NEXT STEP — for the agent running this install:")}`,
-    "  installing is the user asking to start, so do not end your turn with a",
-    `  bare "installed". Ask the user this question now — with your harness's`,
-    "  option-picker tool if it has one, otherwise verbatim as the final lines",
-    "  of your message — then follow the installed SKILL.md from the answer:",
+    `  ${bold("Installed. Two ways to run it — which do you want?")}`,
     "",
-    "    How do you want to run Lemmaflow? Reply 1 or 2.",
-    "    1. Free — local scan: PII, secrets, privacy, GDPR basics, retention.",
-    "       No account, nothing leaves this machine.",
-    "    2. Full — free API key: everything in 1, plus the AI audit with cited",
-    "       regulatory findings. .env and gitignored files never leave the",
-    "       machine; the snapshot is deleted after the audit. The key takes",
-    `       about a minute: ${authUrl()}`,
+    `  ${bold("1. Free")} — local scan: PII, secrets, privacy, GDPR basics, retention.`,
+    `     ${dim("No account, nothing leaves this machine.")}`,
+    `     ${accent(cmd("scan"))}`,
+    "",
+    `  ${bold("2. Full")} — everything in 1, plus the AI audit: cited regulatory findings`,
+    `     ${dim("(instrument, file and line). Uploads a snapshot — .env and gitignored")}`,
+    `     ${dim("files never leave your machine, and the snapshot is deleted after the")}`,
+    `     ${dim("audit. The free key takes about a minute:")}`,
+    `     ${accent(cmd("login"))}   ${dim(`(key from ${authUrl()})`)}`,
+    "",
+    `  ${dim(`The installed ${SKILL_REL} documents the full workflow.`)}`,
     "",
   ].join("\n");
 }

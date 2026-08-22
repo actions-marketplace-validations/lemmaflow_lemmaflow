@@ -26,7 +26,7 @@ const COMMANDS = {
   findings: { run: findings, tier: "pro", help: "stored findings for the linked project" },
   projects: { run: projects, tier: "pro", help: "list your platform projects" },
   ask: { run: ask, tier: "pro", help: 'ask "…" — question the compliance agent about your project' },
-  skill: { run: skill, tier: "free", help: "install the Claude skill into .claude/skills/ (--global for ~)" },
+  skill: { run: skill, tier: "free", help: "install the skill for Claude Code + AGENTS.md agents (--global for ~)" },
 };
 
 function helpText() {
@@ -80,7 +80,7 @@ async function interactive() {
       run: () => audit(),
     },
     { key: "4", label: `${bold("ask")} — question the compliance agent ${gray("(pro)")}`, run: async () => ask([await prompt(`  your question: `)]) },
-    { key: "5", label: `${bold("skill")} — install the Claude skill here ${gray("(free)")}`, run: () => skill(["install"]) },
+    { key: "5", label: `${bold("skill")} — install the skill in this project ${gray("(free)")}`, run: () => skill(["install"]) },
     { key: "6", label: authed ? `${bold("whoami")} / manage login` : `${bold("login")} — one-time key setup`, run: () => (authed ? whoamiCommand() : login([])) },
     { key: "h", label: dim("help — all commands and flags"), run: async () => process.stdout.write(helpText()) },
     { key: "q", label: dim("quit"), run: async () => {} },

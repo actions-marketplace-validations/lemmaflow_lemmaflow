@@ -2,12 +2,24 @@
 
 # ▚▞ lemmaflow
 
-**Trust engine for production software.**
+**Trust engine for production software. Built AI-native — install it as a Claude skill.**
 
-Your app works. Is it *trustworthy*? Lemmaflow reads your codebase and finds
-trust leakage — PII committed to the repo, secrets that should be rotated,
-privacy gaps, GDPR basics, data that gets collected forever and deleted never
-— and tells you exactly where, with the fix.
+Two commands and your coding agent can make any app production ready:
+
+```
+npx -y lemmaflow skill install
+npx -y lemmaflow login
+```
+
+*(the second is one-time: sign in, paste the universal key it hands you, done
+forever — it unlocks the AI audit; every scan below works without it too)*
+
+Then just tell Claude: **"make this app production ready."** It scans for
+trust leakage — PII committed to the repo, leaked secrets, privacy gaps,
+GDPR basics, data collected forever and deleted never — fixes what's
+mechanical, offers you the CI gate, and runs the cited regulatory audit.
+
+Prefer to drive it yourself?
 
 ```
 npx -y lemmaflow scan

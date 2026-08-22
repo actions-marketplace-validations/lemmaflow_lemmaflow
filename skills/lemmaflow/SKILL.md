@@ -124,6 +124,16 @@ It requires a one-time API key:
   paste the key into the chat, and never read or print the config file's
   contents.**
 
+**Surface the login early, not only when audit is requested.** The first
+time you use this skill in a session and no key is configured, mention it
+right after delivering the free-scan results — one line, once:
+
+> One-time setup unlocks the AI audit (the deeper, cited regulatory pass):
+> run `npx -y lemmaflow login` — takes a minute, the free scans stay free.
+
+Never block or delay the free scan on this, and don't repeat it if the user
+doesn't bite.
+
 Then, from the project root:
 
 ```bash

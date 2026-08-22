@@ -33,5 +33,9 @@ export async function skill(args) {
 
   ok(`${existed ? "updated" : "installed"} the Claude skill at ${dim(target)}`);
   step(`Claude Code picks it up automatically — try: ${accent('"make this app production ready"')}`);
+  const { apiKey } = await import("../config.js");
+  if (!apiKey()) {
+    step(`unlock the AI audit now (one-time): ${accent("lemmaflow login")}`);
+  }
   if (!global) step(`commit ${bold(".claude/skills/lemmaflow/")} so your whole team's agents get it`);
 }

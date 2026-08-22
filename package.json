@@ -18,7 +18,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/scanners.test.js test/login.test.js test/invocation.test.js"
+    "test": "node --test test/scanners.test.js test/login.test.js test/invocation.test.js",
+    "sync-mirror": "node ../ci/sync-lemmaflow-mirror.mjs",
+    "postpublish": "npm run sync-mirror"
   },
   "keywords": [
     "trust",

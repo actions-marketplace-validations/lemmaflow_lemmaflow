@@ -67,6 +67,13 @@ test("the post-install funnel addresses whoever is actually reading it", async (
   const human = installFunnel(true);
   assert.match(human, /Two ways to run it/);
   assert.doesNotMatch(human, /agent running this install/);
+  // A configured key is not the end of the funnel either — an agent still
+  // needs a next step, just without the free-or-full question.
+  const authedAgent = installFunnel(false, true);
+  assert.match(authedAgent, /do not end your turn/);
+  assert.match(authedAgent, /scan --json/);
+  assert.doesNotMatch(authedAgent, /Reply 1 or 2/);
+  assert.match(installFunnel(true, true), /already set/);
 });
 
 test("snapshot excludes honor .gitignore, nested ones included", () => {

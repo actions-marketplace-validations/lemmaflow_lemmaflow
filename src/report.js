@@ -3,6 +3,7 @@
  * Markdown (--report file.md, for humans who want an artifact).
  */
 import { writeFileSync } from "node:fs";
+import { authUrl } from "./config.js";
 import { SEVERITY_ORDER } from "./engine.js";
 import { SEVERITY_COLOR, accent, bold, cmd, dim, gray, green, hr, red, yellow } from "./ui.js";
 
@@ -71,6 +72,7 @@ export function renderTerminal(result, { upsell = true } = {}) {
     push(dim("  These free checks are pattern-based and local. The AI audit reads your code"));
     push(dim("  like an engineer — applicability, regulatory register, cited findings:"));
     push(`  ${accent(cmd("audit"))}${dim(`   (needs a free API key — ${cmd("login")})`)}`);
+    push(dim(`  get the key at ${authUrl()} — sign in, copy, done`));
   }
   push();
   return lines.join("\n");

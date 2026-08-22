@@ -1,38 +1,48 @@
 ---
 name: lemmaflow
-description: Make an app production ready by finding and fixing trust leakage — PII committed to the repo, leaked secrets, privacy gaps, GDPR basics, missing data retention. Use when the user asks to make the project production ready, run a trust/compliance/privacy scan, check for PII or leaked secrets, audit the codebase before launch, or mentions lemmaflow. Free checks run fully local via npx; the deeper AI audit uses the user's Lemmaflow API key.
+description: Make an app production ready by finding and fixing trust leakage — PII committed to the repo, leaked secrets, privacy gaps, GDPR basics, missing data retention. Use whenever the user asks to make a project production ready, run a trust/compliance/privacy scan, check for PII or leaked secrets, audit a codebase before launch or release, asks whether they are compliant, or mentions lemmaflow — even when they name none of these checks explicitly. Free checks run fully local via npx; the deeper AI audit uses the user's Lemmaflow API key.
 ---
 
 # Lemmaflow — trust engine for production software
 
-Lemmaflow scans a codebase for **trust leakage**: personal data sitting in
-source, credentials that should have been rotated yesterday, privacy and
-GDPR gaps, data collected forever and deleted never. The free checks run
-100% locally — no account, no network, nothing leaves the machine.
+Lemmaflow finds **trust leakage** in a codebase: PII in source, committed
+credentials, privacy and GDPR gaps, data collected forever and deleted never.
+It has two engines:
 
-## The funnel — two pickers, in this order
+| Engine | Command | Needs | Coverage |
+|---|---|---|---|
+| Free scan | `npx -y lemmaflow scan --json` | nothing — runs 100% local | 5 pattern checks: `pii`, `secrets`, `privacy`, `gdpr`, `retention` |
+| AI audit | `npx -y lemmaflow audit` | one-time free API key | an agent reads the code against a regulatory register (DPDP Act, CERT-In, GDPR-adjacent duties, 200+ instruments) and cites instrument, file and line |
 
-This skill asks the user exactly two things. **Both go through the harness
-option picker, never through prose.** In Claude Code that tool is
-`AskUserQuestion`; it renders selectable options with descriptions and adds an
-"Other" free-text row itself. A question written as a paragraph at the end of
-a long message gets scrolled past, and a question nobody answers means you
-picked for them.
+The API key comes from **https://terminal.lemmaflow.io/cli-auth**. Include
+that URL every single time you mention the audit, the key, or `login` —
+a bare "run login" leaves the user with no idea where the key comes from.
 
-Order matters — tier first, distribution second. Do not merge them into one
-call, and do not ask the second before the first is resolved.
+## Workflow
 
-### Gate 1 — free or full, before anything is scanned
+Follow the steps in order. Steps 2 and 6 are questions only the user can
+answer: always ask them, never answer them on the user's behalf, and never
+drop them because the message ran long.
 
-Fire this at the first of these two moments, whichever comes first:
+### Step 1 — Check whether a key is already configured
 
-- **immediately after `lemmaflow skill install`** — installing is the user
-  asking to start, so never end that turn with a bare "installed"; the CLI
-  prints both options in its own output for you to put to them, and
-- **before the first scan**, if the skill was already installed.
+```bash
+npx -y lemmaflow whoami
+```
 
-Skip it entirely when a key is already configured (`~/.lemmaflow/config.json`
-exists or `LEMMAFLOW_API_KEY` is set) — go straight to scanning.
+- Prints a username → key configured. Skip Step 2's question, run the scan
+  (Step 3), then go straight to the audit (Step 7).
+- Prints "not signed in" → no key. Continue to Step 2.
+
+`whoami` is the only reliable check. Do not probe the filesystem or
+environment for the key yourself: it may live in `LEMMAFLOW_API_KEY` or in a
+config file whose location differs by OS (`~/.lemmaflow/config.json` on
+Unix, `%USERPROFILE%\.lemmaflow\config.json` on Windows), and a guessed path
+that isn't there turns into a false "no key on this machine" claim.
+
+### Step 2 — Ask which engine to run (one question, two options)
+
+In Claude Code, use `AskUserQuestion`:
 
 ```
 AskUserQuestion({
@@ -43,46 +53,121 @@ AskUserQuestion({
     options: [
       {
         label: "Free — local scan",
-        description: "Five pattern checks: PII, secrets, privacy, GDPR basics, retention. Runs entirely on your machine, no account, nothing uploaded. Won't reason about your code or cite regulation."
+        description: "Five pattern checks: PII, secrets, privacy, GDPR basics, retention. Runs entirely on your machine, no account, nothing uploaded."
       },
       {
         label: "Full — attach an API key",
-        description: "Everything above plus the AI audit: an agent reads your code against a regulatory register (DPDP Act, CERT-In, GDPR-adjacent duties, 200+ more) and cites instrument, file and line for each finding. Free key, one time, works for every project. Uploads a code snapshot to the platform."
+        description: "Everything above plus the AI audit: cited regulatory findings (instrument, file, line). Free key, one time, takes about a minute at terminal.lemmaflow.io/cli-auth. Uploads a code snapshot to the platform."
       }
     ]
   }]
 })
 ```
 
-Then:
+In a harness without an option-picker tool, ask the same question as the
+**final lines of your message** — never buried mid-message — using exactly
+this shape:
 
-- **Free** → run the scan now. Do not re-pitch the key after every result;
-  raise it again only if they later ask something the free engine genuinely
-  cannot answer ("are we compliant?", "which law?").
-- **Full** → give them the setup command below **and start the free scan while
-  they fetch the key**. Never sit idle waiting for a paste. When the key
-  lands, `npx -y lemmaflow audit` is the follow-up.
+> How do you want to run Lemmaflow? Reply 1 or 2.
+>
+> 1. **Free — local scan.** PII, secrets, privacy, GDPR basics, retention.
+>    No account, nothing leaves this machine.
+> 2. **Full — free API key.** Everything in 1, plus the AI audit with cited
+>    regulatory findings. The key is free and takes about a minute:
+>    https://terminal.lemmaflow.io/cli-auth
 
-They run this themselves, in their own terminal:
+Route the answer:
+
+- **Free** → Step 3. Do not re-pitch the key after every result; raise it
+  again only when the user asks something the free engine cannot answer
+  ("are we compliant?", "which law applies?") — once, tied to that question.
+- **Full** → give the key instructions from Step 5, then run the free scan
+  (Step 3) while the user fetches the key. Never sit idle waiting for it.
+
+### Step 3 — Run the free scan
+
+From the project root:
 
 ```bash
-npx -y lemmaflow login
+npx -y lemmaflow scan --json
 ```
 
-It prints the auth URL (https://terminal.lemmaflow.io/cli-auth), they sign in
-there, and paste the key it shows once. One time, account-wide, unlocks every
-project on the machine.
+Result shape:
 
-Give them **that** command — not `login --key lfk_…`. They have no key yet;
-`login` is what hands them one, and the `--key` form is for terminals that
-cannot take an interactive paste. The CLI names that form itself when it
-detects one, so do not pre-empt it. See the key-handling rules under
-**The AI audit**.
+```json
+{
+  "score": 72,
+  "grade": { "letter": "B", "verdict": "close — fix the highs before shipping" },
+  "counts": { "critical": 1, "high": 3, "medium": 4, "low": 0, "info": 1 },
+  "findings": [
+    { "check": "secrets.stripe-live-key", "severity": "critical",
+      "title": "Stripe live secret key committed to the repo",
+      "file": "src/pay.ts", "line": 12, "detail": "…", "fix": "…" }
+  ]
+}
+```
 
-### Gate 2 — where it should keep running, once Gate 1 is resolved
+Narrower runs when the user asks for one thing:
 
-After the first scan's results are delivered (and after the key lands, if they
-chose Full), ask the second question — same picker, same style:
+```bash
+npx -y lemmaflow pii --json
+npx -y lemmaflow scan --checks secrets,privacy --json
+```
+
+Available checks: `pii`, `secrets`, `privacy`, `gdpr`, `retention`.
+
+### Step 4 — Act on the findings
+
+1. Triage by severity — `critical` and `high` first. Every finding carries
+   `file`, `line`, `detail` and a concrete `fix`.
+2. Fix what is mechanical (with the user's OK): move committed secrets to
+   environment variables, add `.env` to `.gitignore`, add `httpOnly` to
+   session cookies, replace real PII in fixtures with synthetic values.
+3. Never silently delete data or rewrite git history. Leaked secrets need
+   rotation by the user; history purges (`git filter-repo`) are theirs to
+   run. Name the credentials that must be rotated.
+4. Re-run the scan and report the score delta.
+5. Structural findings (no privacy notice, no deletion path, no retention
+   lifecycle) need new code — offer to implement them.
+
+Trust score: 90–100 (A) production ready on the checks run · 75–89 (B) fix
+the highs · 55–74 (C) not production ready · below 55 (D/F) stop and fix.
+A clean free score means "no pattern-detectable leakage", not "compliant" —
+the free engine has no regulatory citations, no reasoning about business
+logic, no finding history, no `ask` Q&A.
+
+### Step 5 — The API key (Full tier)
+
+The user gets the key themselves; it never passes through you. Tell them,
+verbatim:
+
+> Run `npx -y lemmaflow login` in your own terminal. It prints
+> https://terminal.lemmaflow.io/cli-auth — sign in there with GitHub, copy
+> the universal API key it shows, and paste it at the CLI prompt. One time,
+> account-wide; every project on this machine is unlocked after that.
+
+Rules that protect the key (it is password-equivalent):
+
+- Do not run `login` yourself — agent panes, CI and piped shells have no TTY
+  on stdin, so the interactive paste cannot happen; the CLI detects this and
+  fails with the same advice.
+- If the user can only work in a non-TTY terminal, they can run
+  `npx -y lemmaflow login --key lfk_…` or set `LEMMAFLOW_API_KEY`
+  themselves. Only offer these forms in that situation — the plain `login`
+  flow is what hands them a key they don't have yet.
+- Never ask for the key in chat, never put a real key in a command you run,
+  never read or print the config file.
+- After the user says the key is in, confirm with `npx -y lemmaflow whoami`
+  and continue to Step 7.
+
+### Step 6 — Offer the CI gate (once per conversation)
+
+After the first scan's results are delivered (and the key is settled, if
+Full was chosen), ask whether Lemmaflow should keep guarding the repo. Skip
+this step when the repo has no GitHub remote or already has a lemmaflow
+workflow. Ask at most once — if declined, drop it for the session.
+
+In Claude Code:
 
 ```
 AskUserQuestion({
@@ -93,91 +178,26 @@ AskUserQuestion({
     options: [
       {
         label: "Add the CI gate (free)",
-        description: "One workflow file. Every future push and PR gets scanned: a leaked key or committed PII blocks the merge instead of shipping, and the trust report lands in the job summary. Free, no API key, nothing leaves the runner."
+        description: "One workflow file. Every push and PR gets scanned: a leaked key or committed PII blocks the merge, and the trust report lands in the job summary. No API key, nothing leaves the runner."
       },
       {
         label: "Just here, when I ask",
-        description: "Leave the repo alone. Lemmaflow runs only when you ask me to scan."
+        description: "Leave the repo alone. Lemmaflow runs only when you ask for a scan."
       }
     ]
   }]
 })
 ```
 
-Skip Gate 2 entirely when the repo has no GitHub remote or already has a
-lemmaflow workflow. If they pick the gate, write the workflow file described
-under **The CI trust gate**. If they decline, drop it for the session.
+Without a picker, ask as the final lines of your message:
 
-### When there is no picker
+> Want Lemmaflow to keep guarding this repo? Reply 1 or 2.
+>
+> 1. **Add the CI gate (free).** One workflow file; every push and PR gets
+>    scanned and a leaked secret blocks the merge.
+> 2. **Just here, when I ask.**
 
-Agents outside Claude Code may have no such tool. Only then, write the same
-two choices out as prose — numbered, short, one line of benefit each — and ask
-directly. Never let the absence of a picker turn into you deciding silently.
-
-### What the free tier does not do
-
-State it plainly whenever it is relevant — no regulatory citations, no
-reasoning about business logic, no stored finding history, no `lemmaflow ask`
-Q&A, and a clean score means "no pattern-detectable leakage", not "compliant".
-
-## Run the free scan
-
-From the project root:
-
-```bash
-npx -y lemmaflow scan --json
-```
-
-`--json` returns the full machine-readable result. The shape:
-
-```json
-{
-  "score": 72,
-  "grade": { "letter": "B", "verdict": "close — fix the highs before shipping" },
-  "counts": { "critical": 1, "high": 3, "medium": 4, "low": 0, "info": 1 },
-  "findings": [
-    {
-      "check": "secrets.stripe-live-key",
-      "severity": "critical",
-      "title": "Stripe live secret key committed to the repo",
-      "file": "src/pay.ts", "line": 12,
-      "detail": "…", "fix": "…"
-    }
-  ]
-}
-```
-
-Narrower runs when the user asks for one thing:
-
-```bash
-npx -y lemmaflow pii --json                      # PII only
-npx -y lemmaflow scan --checks secrets,privacy --json
-npx -y lemmaflow scan --checks gdpr,retention --json
-```
-
-Available checks: `pii`, `secrets`, `privacy`, `gdpr`, `retention`.
-
-## Act on the findings
-
-1. **Triage by severity.** `critical` and `high` first. Every finding carries
-   `file`, `line`, `detail` and a concrete `fix`.
-2. **Fix what is mechanical** (with the user's OK): remove committed
-   secrets and point them at environment variables, add `.env` to
-   `.gitignore`, add `httpOnly` to session cookies, un-check pre-checked
-   consent boxes, replace real PII in fixtures with synthetic values.
-3. **Never silently delete data or rewrite git history** — leaked secrets
-   need rotation by the user, and history purges (`git filter-repo`) are
-   theirs to run. Say clearly which credentials must be rotated.
-4. **Re-run the scan** after fixing and report the score delta.
-5. Structural findings (no privacy notice, no deletion path, no retention
-   lifecycle) usually need new code — offer to implement them.
-
-## The CI trust gate — what Gate 2 installs
-
-A one-off scan finds today's leakage; only CI prevents tomorrow's — which is
-what **Gate 2** puts to the user. Never add the workflow without that yes.
-
-When they pick **Add the CI gate**, write `.github/workflows/trust.yml`:
+If they pick the gate, write `.github/workflows/trust.yml`:
 
 ```yaml
 name: trust
@@ -194,74 +214,25 @@ jobs:
 ```
 
 Prefer the `branecom/lemmaflow@v0` action over a raw `npx` step — it adds
-the job-summary report and `score`/`grade`/`findings`/`critical`/`high`
-outputs for free. If the current scan still has open high/critical findings,
-either fix them first or start the workflow with `fail-on: critical` and say
-why, so the very first CI run doesn't break their builds. Offer the gate at
-most once per conversation — if they choose to keep it manual, drop it.
+the job-summary report and `score`/`grade`/`findings` outputs. If the
+current scan still has open high findings, start with `fail-on: critical`
+and say why, so the first CI run doesn't break their builds. For non-GitHub
+CI, `npx -y lemmaflow scan --fail-on high` exits 2 on findings at or above
+the severity, anywhere Node 18+ exists.
 
-For non-GitHub CI (GitLab, Jenkins, etc.), the raw form works anywhere
-Node 18+ exists — exits 2 when findings at or above the severity exist:
+### Step 7 — Run the AI audit (key configured)
 
-```bash
-npx -y lemmaflow scan --fail-on high
-```
-
-## The AI audit (platform, needs the user's key)
-
-The free scan is pattern-based. The platform audit is an AI agent that reads
-the code like an engineer and checks it against a regulatory register
-(DPDP Act, CERT-In, GDPR-adjacent obligations and 200+ more), citing the
-instrument, file and line for every finding.
-
-It requires a one-time API key:
-
-- If `~/.lemmaflow/config.json` exists (or `LEMMAFLOW_API_KEY` is set), the
-  key is already configured — proceed.
-- If not, tell the user to run `npx -y lemmaflow login` **in their own
-  interactive terminal**: it prints the auth URL
-  (https://terminal.lemmaflow.io/cli-auth), they sign in, paste the universal
-  key once, and it is saved.
-- **Do not run `login` yourself.** An agent pane, CI job or piped shell has no
-  TTY on stdin, so the interactive paste cannot be typed — the CLI detects
-  this and says so. If the user is stuck in that situation, tell them the
-  one-line form they can run themselves:
-
-  ```bash
-  npx -y lemmaflow login --key lfk_...
-  ```
-
-**Never ask the user to paste the key into the chat, never put a real key in
-a command you run, and never read or print the config file's contents.**
-
-The choice itself belongs at the top of the session — see **Gate 1**.
-If the user picked free back then and now asks for something the free engine
-cannot answer (a regulatory question, "are we compliant", a cited finding),
-that is the moment to mention the key again — once, tied to what they just
-asked for, not as a generic upsell.
-
-Then, from the project root:
+`audit` uploads a code snapshot to the platform — name that side effect and
+get the user's OK before the first `audit` or `push` on a repository. Then,
+from the project root:
 
 ```bash
 npx -y lemmaflow audit
 ```
 
-This creates/links a platform project (`.lemmaflow.json`, no secret in it),
-uploads a snapshot, streams the agent's progress, and prints cited findings.
-Uploading code to the platform is a side effect worth naming: confirm with
-the user before the first `audit`/`push` on a repository.
+It creates or links a platform project (`.lemmaflow.json`, no secret in it,
+safe to commit), uploads the snapshot, streams progress, and prints cited
+findings. Treat those findings like Step 4: triage, fix, re-run.
 
-Other platform commands: `lemmaflow findings` (stored findings),
-`lemmaflow projects`, `lemmaflow ask "question"` (compliance Q&A grounded in
-the linked project), `lemmaflow whoami`.
-
-## Reading the trust score
-
-- 90–100 (A): production ready on the checks run
-- 75–89 (B): close — fix the highs
-- 55–74 (C): trust leakage, not production ready
-- <55 (D/F): serious leakage — stop and fix
-
-The free score covers only the five local checks; a clean 100 means "no
-pattern-detectable leakage", not "compliant". The AI audit is the deeper
-verdict.
+Other platform commands: `findings` (stored findings), `projects`,
+`ask "question"` (compliance Q&A grounded in the linked project), `whoami`.
